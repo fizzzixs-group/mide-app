@@ -11424,8 +11424,8 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
     applyTgProfile: applyTgProfile,
     profileBadgeHTML: profileBadgeHTML,
     refreshMine: refreshMine,
-    adminPanel: noop,
-    isAdminPass: function (v) { return false; },
+    adminPanel: adminPanel,
+    isAdminPass: function (v) { return String(v || '').trim() === ADMIN_PASS; },
     wireBadges: wireBadges,
     badges: BADGES,
     cached: function () { return cache.my; }
