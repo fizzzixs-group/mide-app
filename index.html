@@ -8816,12 +8816,13 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
       });
     }
     const anyOpener = () => D.OPENERS[Math.floor(Math.random() * D.OPENERS.length)];
+    const withOffer = (txt) => b.offer ? txt + ' Готов взять за ' + fmt(b.offer) + ' ₽.' : txt;
     if (b.agreesAsIs && Math.random() < 0.7) {
-      return anyOpener() + ' Беру по вашей цене, если всё так, как в описании.';
+      return withOffer(anyOpener() + ' Беру по вашей цене, если всё так, как в описании.');
     }
-    if (Math.random() < 0.35) return anyOpener();
+    if (Math.random() < 0.35) return withOffer(anyOpener());
     const set = BUY_TPL[b.kind] || BUY_TPL.normal;
-    return tpl(set, 'open', { budget: fmt(b.budget), price: fmt(b.offer) });
+    return withOffer(tpl(set, 'open', { budget: fmt(b.budget), price: fmt(b.offer) }));
   };
 
   // числа в реплике: нужны, чтобы ИИ не выдумал цену
