@@ -6937,10 +6937,11 @@ video.fin-cover{border-radius:20px}
 
   /* ---------- покупка ---------- */
   function buyPhone(state, listing, price) {
-    var prepaid = (window.__finSkip === 'buy:' + price);
+    var payKey = 'buy:' + price;
+    var prepaid = (root.Finance && root.Finance.checkPaid) ? root.Finance.checkPaid(payKey) : (window.__finSkip === payKey);
     if (!prepaid && state.balance < price) return { ok: false, error: 'no_money' };
     const model = MODELS_BY_ID[listing.modelId];
-    if (prepaid) window.__finSkip = null; else state.balance -= price;
+    if (prepaid) { if (!root.Finance) window.__finSkip = null; } else state.balance -= price;
     const phone = {
       id: nextId('P'),
       modelId: model.id,
@@ -13214,6 +13215,7 @@ const App = {
     w.onclick = (e) => { if (e.target === w) App.closeModal(); };
   };
   App.closeModal = function () {
+    if (window.__payTimer) { clearTimeout(window.__payTimer); window.__payTimer = null; }
     const w = $('#modal');
     w.classList.remove('open');
     w.innerHTML = '';
@@ -13399,10 +13401,10 @@ const App = {
   };
 
   App.doBuy = function (price) {
-    if (window.__finSkip !== 'buy:' + price && root.Finance) {
+    var key = 'buy:' + price;
+    if (!(root.Finance && Finance.hasPaid && Finance.hasPaid(key)) && root.Finance) {
       if (!Finance.hasCard()) { Finance.needCard(); return; }
-      var key = 'buy:' + price;
-      Finance.pay(price, 'Покупка телефона', function () { window.__finSkip = key; App.doBuy(price); });
+      Finance.pay(price, 'Покупка телефона', function () { Finance.markPaid(key); App.doBuy(price); });
       return;
     }
     const l = this.cur.listing;
@@ -13439,10 +13441,10 @@ const App = {
     );
     $('#sh-cancel').onclick = () => App.closeModal();
     if (enough) $('#sh-ok').onclick = () => {
-      if (root.Finance && !window.__finSkip) {
+      var k2 = 'buy:' + price;
+      if (root.Finance && !(Finance.hasPaid && Finance.hasPaid(k2))) {
         if (!Finance.hasCard()) { Finance.needCard(); return; }
-        var k2 = 'buy:' + price;
-        Finance.pay(price, 'Авито Доставка', function () { window.__finSkip = k2; App.closeModal(); App.buyShipping(l); });
+        Finance.pay(price, 'Авито Доставка', function () { Finance.markPaid(k2); App.closeModal(); App.buyShipping(l); });
         return;
       }
       App.closeModal(); App.buyShipping(l);
@@ -16739,17 +16741,16 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
     const s = supState(); const b = current();
     if (!b || !s.results || !s.results[i]) return;
     const r = s.results[i];
-    if (window.__finSkip !== 'sup:' + r.total) {
+    var k3 = 'sup:' + r.total;
+    if (!(root.Finance && Finance.hasPaid && Finance.hasPaid(k3))) {
       if (root.Finance) {
-        var k3 = 'sup:' + r.total;
-        if (!Finance.payCNY(r.total, 'Закупка у поставщика', function () { window.__finSkip = k3; orderSupplier(i); })) return;
+        if (!Finance.payCNY(r.total, 'Закупка у поставщика', function () { Finance.markPaid(k3); orderSupplier(i); })) return;
         return;
       }
       root.App.toast('Нужна китайская карта с юанями', 'bad');
       return;
     }
-    var prepaid = (window.__finSkip === 'sup:' + r.total);
-    if (prepaid) window.__finSkip = null;
+    var prepaid = (root.Finance && Finance.checkPaid) ? Finance.checkPaid(k3) : false;
     if (!prepaid && root.App.state.balance < r.total) { root.App.toast('Не хватает денег: нужно ' + money(r.total), 'bad'); return; }
     if (!prepaid) root.App.state.balance -= r.total;
     refreshMoney();
@@ -17170,16 +17171,17 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
       const totalSlots = b.stores.reduce(function (n, st) { return n + storeSlots(st); }, 0);
       if (b.staff.filter(function (x) { return x.prof !== 'warehouse'; }).length >= Math.max(1, totalSlots)) { root.App.toast('Сначала открой точку или добавь места', 'bad'); return; }
     }
-    var prepaid2 = (window.__finSkip === 'staff:' + id);
+    var ks = 'staff:' + id;
+    var paidStaff = (root.Finance && Finance.hasPaid) ? Finance.hasPaid(ks) : false;
+    var prepaid2 = paidStaff ? ((root.Finance && Finance.checkPaid) ? Finance.checkPaid(ks) : true) : false;
     if (!prepaid2) {
       if (root.Finance) {
         if (!Finance.hasCard()) { Finance.needCard(); return; }
-        var ks = 'staff:' + id;
-        Finance.pay(w.salary, 'Найм · ' + w.first + ' ' + w.last, function () { window.__finSkip = ks; staffHire(id); });
+        Finance.pay(w.salary, 'Найм · ' + w.first + ' ' + w.last, function () { Finance.markPaid(ks); staffHire(id); });
         return;
       }
       if ((root.App.state.balance || 0) < w.salary) { root.App.toast('Не хватает на первую ЗП: ' + money(w.salary), 'bad'); return; }
-    } else window.__finSkip = null;
+    }
     b.candidates.splice(i, 1);
     if (!prepaid2) root.App.state.balance -= w.salary;
     refreshMoney();
@@ -19235,17 +19237,18 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
     ui._openLock = id;
     setTimeout(function () { if (ui._openLock === id) ui._openLock = null; }, 600);
     if (b.stores.some(function (x) { return x.locId === l.id; })) { root.App.toast('Эта точка уже открыта', 'bad'); return; }
-    var prepaid = (window.__finSkip === 'point:' + id);
+    var kp = 'point:' + id;
+    var paidPoint = (root.Finance && Finance.hasPaid) ? Finance.hasPaid(kp) : false;
+    var prepaid = paidPoint ? ((root.Finance && Finance.checkPaid) ? Finance.checkPaid(kp) : true) : false;
     if (!prepaid) {
       if (root.Finance) {
         if (!Finance.hasCard()) { Finance.needCard(); return; }
-        var kp = 'point:' + id;
         ui._openLock = null;
-        Finance.pay(l.rent, 'Открытие точки · ' + l.short, function () { window.__finSkip = kp; openPoint(id); });
+        Finance.pay(l.rent, 'Открытие точки · ' + l.short, function () { Finance.markPaid(kp); openPoint(id); });
         return;
       }
       if (root.App.state.balance < l.rent) { root.App.toast('Не хватает на аренду: нужно ' + money(l.rent), 'bad'); return; }
-    } else window.__finSkip = null;
+    }
     if (!prepaid) root.App.state.balance -= l.rent;
     refreshMoney();
     b.stores.push({ id: uid(), locId: l.id, name: l.name, short: l.short, country: l.country, city: l.city, rent: l.rent, cov: l.cov, cap: l.cap, slots: l.slots, type: l.type, rentUntilMin: gnow() + WEEK_MIN });
@@ -20823,7 +20826,22 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
     var later = document.getElementById('cn-later');
     if (later) later.onclick = function () { root.App.closeModal(); };
   }
+  function markPaid(key) {
+    window.__finSkip = key;
+    window.__finSkipAt = Date.now();
+  }
+  function hasPaid(key) {
+    return window.__finSkip === key && window.__finSkipAt && (Date.now() - window.__finSkipAt) < 20000;
+  }
+  function checkPaid(key) {
+    if (!hasPaid(key)) return false;
+    window.__finSkip = null;
+    window.__finSkipAt = 0;
+    return true;
+  }
+
   function payCNY(amountRub, title, cb, silent) {
+    window.__finSkip = null; window.__finSkipAt = 0;
     amountRub = Math.round(amountRub || 0);
     if (amountRub <= 0) { if (cb) cb(); return true; }
     var needYuan = amountRub / CNY_RATE;
@@ -20847,6 +20865,7 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
   }
 
   function pay(amount, title, cb) {
+    window.__finSkip = null; window.__finSkipAt = 0;
     amount = Math.round(amount);
     var list = rubCards();
     if (!list.length) { needCard(); return; }
@@ -20876,7 +20895,8 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
       var card = byId(chosenId), s2 = st();
       if (!card) return;
       btn.disabled = true; btn.classList.add('loading'); btn.textContent = 'Обработка…'; document.getElementById('fin-state').innerHTML = '';
-      setTimeout(function () {
+      window.__payTimer = setTimeout(function () {
+        window.__payTimer = null;
         if ((card.balance || 0) < amount) {
           btn.classList.remove('loading'); btn.classList.add('fail');
           document.getElementById('fin-state').innerHTML = '<div class="fin-fail"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>Недостаточно средств — выбери другую карту</div>';
@@ -20930,7 +20950,7 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
   }
 
   root.Finance = {
-    view: view, bind: bind, pay: pay, credit: credit, hasCard: function(){ return cards().length>0; }, needCard: needCard,
+    view: view, bind: bind, pay: pay, credit: credit, markPaid: markPaid, hasPaid: hasPaid, checkPaid: checkPaid, hasCard: function(){ return cards().length>0; }, needCard: needCard,
     hasCNY: hasCNY, cnyCards: cnyCards, cnyEnough: cnyEnough, rubOfYuan: rubOfYuan, cnyRate: CNY_RATE,
     moneyOf: cardMoney, needCNY: needCNY, payCNY: payCNY,
     open: function (id) { this._active = id; this._credits = false; root.App.appsOpen('finance'); },
