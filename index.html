@@ -9696,18 +9696,20 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
     ensure(st);
     const offer = (st.black.offers || []).find(o => o.id === id);
     if (!offer) return;
-    if (!window.__blackPaid) {
-      if (!root.Finance || !Finance.hasCard()) { if (root.Finance) Finance.needCard(); else App.toast('Нужна карта','bad'); return; }
-      window.__blackPaid = offer.id;
-      Finance.pay(offer.price, 'Чёрный рынок · ' + offer.sellerName, function () { window.__blackPaid = offer.id; buy(offer.id); });
-      return;
+    var payKey = 'black:' + id;
+    var paid = (root.Finance && Finance.checkPaid) ? Finance.checkPaid(payKey) : false;
+    if (!paid) {
+      if (root.Finance) {
+        if (!Finance.hasCard()) { Finance.needCard(); return; }
+        Finance.pay(offer.price, 'Чёрный рынок · ' + offer.sellerName, function () { Finance.markPaid(payKey); buy(offer.id); });
+        return;
+      }
+      if (st.balance < offer.price) {
+        App.toast('Не хватает денег: нужно ' + money(offer.price), 'bad');
+        return;
+      }
+      st.balance -= offer.price;
     }
-    window.__blackPaid = null;
-    if (st.balance < offer.price) {
-      App.toast('Не хватает денег: нужно ' + money(offer.price), 'bad');
-      return;
-    }
-    st.balance -= offer.price;
     st.stats.spent = (st.stats.spent || 0) + offer.price;
     st.black.offers = st.black.offers.filter(o => o.id !== id);
 
