@@ -9299,7 +9299,7 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
     });
     st.lots = (st.lots || []).filter(l => l.id !== id);
     if (root.Engine.pushLog) {
-      root.Engine.pushLog(st, { text: 'Куплен лот ' + lot.name + ': ' + lot.count + ' телефонов за ' + money(lot.price), tone: 'good' });
+      root.Engine.pushLog(st, { text: 'Куплен лот ' + lot.name + ': ' + lot.count + ' телефонов за ' + ((root.Finance && root.Finance.cnyOf) ? root.Finance.cnyOf(lot.price) : money(lot.price)), tone: 'good' });
     }
     App.closeModal();
     App.toast('Коробка приехала — она на складе', 'good');
@@ -9327,7 +9327,7 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
       '<div class="ws-list">' + list + '</div>' +
       '<div class="btn-row mt12">' +
       '<button class="btn ghost" id="ws-close">Закрыть</button>' +
-      '<button class="btn primary" id="ws-buy">Купить за ' + money(lot.price) + '</button>' +
+      '<button class="btn primary" id="ws-buy">Купить за ' + ((root.Finance && root.Finance.cnyOf) ? root.Finance.cnyOf(lot.price) : money(lot.price)) + '</button>' +
       '</div>'
     );
     document.getElementById('ws-close').onclick = () => App.closeModal();
@@ -9395,7 +9395,7 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
       '<div class="ws-boxart">' + boxSVG() + '</div>' +
       '</div>' +
       '<div class="card-body">' +
-      '<div class="card-price">' + money(lot.price) + '</div>' +
+      '<div class="card-price">' + ((root.Finance && root.Finance.cnyOf) ? root.Finance.cnyOf(lot.price) : money(lot.price)) + '</div>' +
       '<div class="card-mkt">' + lot.count + ' телефонов · состояние ?</div>' +
       '<div class="card-title">Лот ' + esc(lot.name) + '</div>' +
       '<div class="card-desc">' + esc(lot.hint) + '</div>' +
@@ -16582,8 +16582,8 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
           '<div class="sup-lot-badge">' + esc(r.brandLabel || r.brand) + '</div>' +
           '<div class="sup-lot-box"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M24 6 42 15v18L24 42 6 33V15z"/><path d="M6 15l18 9 18-9M24 24v18"/></svg></div>' +
           '<div class="sup-lot-name">' + esc(r.title || r.modelName || 'Смартфоны') + '</div>' +
-          '<div class="sup-lot-price">' + money(r.total) + '</div>' +
-          '<div class="sup-lot-sub">' + r.count + ' шт · ' + money(r.unit) + '/шт</div>' +
+          '<div class="sup-lot-price">' + ((root.Finance && root.Finance.cnyOf) ? root.Finance.cnyOf(r.total) : money(r.total)) + '</div>' +
+          '<div class="sup-lot-sub">' + r.count + ' шт · ' + ((root.Finance && root.Finance.cnyOf) ? root.Finance.cnyOf(r.unit) : money(r.unit)) + '/шт</div>' +
           '<div class="sup-lot-actions"><button class="btn sm" onclick="window.Business.supInfo(' + i + ')">Что внутри</button>' +
           '<button class="btn sm" onclick="window.Business.supContract(' + i + ')">Контракт</button>' +
           '<button class="btn sm primary" onclick="window.Business.orderSupplier(' + i + ')">Купить</button></div>' +
@@ -16725,7 +16725,7 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
       '<h3>Что внутри</h3><div class="sub">' + esc(r.brand) + ' · ' + r.count + ' телефонов · ' + esc(r.country) + '</div>' +
       '<div class="ws-list">' + list + '</div>' +
       '<div class="btn-row"><button class="btn ghost" onclick="window.App.closeModal()">Закрыть</button>' +
-      '<button class="btn primary" onclick="window.App.closeModal();window.Business.orderSupplier(' + i + ')">Купить за ' + money(r.total) + '</button></div>'
+      '<button class="btn primary" onclick="window.App.closeModal();window.Business.orderSupplier(' + i + ')">Купить за ' + ((root.Finance && root.Finance.cnyOf) ? root.Finance.cnyOf(r.total) : money(r.total)) + '</button></div>'
     );
   }
 
@@ -19927,6 +19927,10 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
   }
   function cnyCards() { return cards().filter(function (c) { return cardCurrency(c) === 'CNY'; }); }
   function hasCNY() { return cnyCards().length > 0; }
+  function cnyOf(rub) {
+    var v = (Number(rub) || 0) / CNY_RATE;
+    return '¥ ' + nf.format(Math.round(v));
+  }
   function rubOfYuan(y) { return Math.round((Number(y) || 0) * CNY_RATE); }
   function cnyEnough(amountRub) {
     var need = (Number(amountRub) || 0) / CNY_RATE;
@@ -20949,7 +20953,7 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
   }
 
   root.Finance = {
-    view: view, bind: bind, pay: pay, credit: credit, markPaid: markPaid, hasPaid: hasPaid, checkPaid: checkPaid, hasCard: function(){ return cards().length>0; }, needCard: needCard,
+    view: view, bind: bind, pay: pay, credit: credit, markPaid: markPaid, cnyOf: cnyOf, hasPaid: hasPaid, checkPaid: checkPaid, hasCard: function(){ return cards().length>0; }, needCard: needCard,
     hasCNY: hasCNY, cnyCards: cnyCards, cnyEnough: cnyEnough, rubOfYuan: rubOfYuan, cnyRate: CNY_RATE,
     moneyOf: cardMoney, needCNY: needCNY, payCNY: payCNY,
     open: function (id) { this._active = id; this._credits = false; root.App.appsOpen('finance'); },
