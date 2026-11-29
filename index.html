@@ -19550,15 +19550,14 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
     function spin(kind){
       if(C.spinning) return;
       var bet=Math.max(50, parseInt(betIn.value,10)||0);
-      var prepaid = (window.__casinoPaid === bet);
+      var key='casino:' + bet;
+      var prepaid = (root.Finance && Finance.checkPaid) ? Finance.checkPaid(key) : false;
       if (!prepaid) {
         if (!root.Finance || !Finance.hasCard()) { if (root.Finance) Finance.needCard(); return; }
         if (bet > state.balance) { App.toast('Не хватает на ставку', 'bad'); return; }
-        window.__casinoPaid = bet;
-        Finance.pay(bet, 'Ставка в казино', function () { window.__casinoPaid = bet; spin(kind); });
+        Finance.pay(bet, 'Ставка в казино', function () { Finance.markPaid(key); spin(kind); });
         return;
       }
-      window.__casinoPaid = null;
       C.lastBet=bet; betIn.value=bet;
       C.spinning=true; refreshBtns();
       res.className='casino-result'; res.textContent='Шарик крутится…';
