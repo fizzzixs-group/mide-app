@@ -7121,7 +7121,7 @@ video.fin-cover{border-radius:20px}
     };
     // 50-60% покупателей идут по цене объявления, остальные торгуются.
     // Но если цена абсурдная — по объявлению не идёт никто.
-    const agreeShare = 0.5 + clamp((persona.budget[1] - 0.9) * 2, 0, 0.1);
+    const agreeShare = 0.70 + clamp((persona.budget[1] - 0.9) * 2, 0, 0.10);
     b.agreesAsIs = !crazy && chance(agreeShare);
     if (crazy) {
       // сразу говорит, что цена неадекватная, и называет свою — рыночную
@@ -7134,8 +7134,8 @@ video.fin-cover{border-radius:20px}
       b.offer = listing.ask;
     } else {
       b.offer = Math.max(300, round100(Math.min(
-        listing.ask * (0.70 + (1 - clamp(persona.knows, 0, 1)) * 0.20 + rndRange(-0.03, 0.05)),
-        budget * rndRange(0.9, 1.0)
+        listing.ask * (0.84 + (1 - clamp(persona.knows, 0, 1)) * 0.11 + rndRange(-0.02, 0.03)),
+        budget * rndRange(0.95, 1.05)
       )));
     }
     listing.buyers.push(b);
