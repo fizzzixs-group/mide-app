@@ -392,7 +392,20 @@
   function buyerReply(ctx) {
     var b = ctx.buyer || {}, intent = ctx.intent || {}, chat = ctx.chat || [];
     var last = lastMe(chat), tp = topicOf(last), st = styleOf(last);
+    var off = money(b.offer || 0);
     var vars = { price: money(intent.price || b.offer) };
+    var lt = String(last || '').trim().toLowerCase();
+    var asksDeal = /(берет|берёте|возьмет|возьмёте|забира|актуально|продает|продаёте|готовы)/.test(lt);
+    var shortYes = /^(да|ага|угу|ок|окей|давай|конечно)[.!,\s]*$/.test(lt);
+    if (asksDeal || shortYes) {
+      if (b.offer) {
+        b.offerSaid = true;
+        var reply = b.offerSaid && asksDeal
+          ? pick(['Да, за ' + off + ' беру.', 'Да, готов за ' + off + '.', 'За ' + off + ' беру, если всё как в описании.'])
+          : pick(['Да, актуально. Готов взять за ' + off + '.', 'Да, продаёте ещё? Возьму за ' + off + '.', 'Да. Я готов за ' + off + '.']);
+        return { text: human(reply, chat), via: MODEL };
+      }
+    }
     var t = '';
     switch (intent.kind) {
       case 'accept': t = pick(BUYER.accept).replace('{price}', vars.price); break;
@@ -410,7 +423,10 @@
       default:
         if (tp === 'insult') t = pick(['Зачем грубить?', 'Я нормально общаюсь.', 'Спокойнее, я просто спросил.']);
         else if (tp === 'smalltalk') t = pick(['Да нормально. А ты?', 'Всё хорошо. Ты по делу?', 'Да как обычно.']);
-        else if (tp === 'price') t = pick(['Дорого для меня, если честно.', 'А скинуть немного сможете?', 'Может, договоримся?']);
+        else if (tp === 'price') {
+          b.offerSaid = true;
+          t = pick(['Готов за ' + off + '.', 'Моя цена — ' + off + '.', 'Возьму за ' + off + ', если всё ок.', 'Я рассчитывал на ' + off + '.']);
+        }
         else if (tp === 'condition') t = pick(['А есть какие-то коцки?', 'Состояние нормальное?', 'Царапины есть?']);
         else if (tp === 'battery') t = pick(['А батарея родная?', 'Сколько держит?', 'Аккумулятор не менялся?']);
         else if (tp === 'docs') t = pick(['А чек и коробка есть?', 'Документы на месте?', 'Коробка сохранилась?']);
@@ -430,7 +446,8 @@
         else if (tp === 'location') t = pick(['А где находитесь?', 'Какой район?', 'Далеко ехать?']);
         else if (tp === 'greet') {
           var greeted = chat.some(function (x) { return x.who === 'them' && /здравств|добрый|привет|здоров/i.test(x.text || ''); });
-          t = greeted ? pick(['Да, ещё интересно.', 'Да, актуально.']) : pick(BUYER.formalOpen);
+          t = greeted ? pick(['Да, ещё интересно. Готов за ' + off + '.', 'Да, актуально. Возьму за ' + off + '.']) : pick(BUYER.formalOpen);
+          b.offerSaid = true;
         }
         else if (tp === 'advice') t = pick(['А стоит брать?', 'Нормальный аппарат?', 'Что скажете по нему?']);
         else if (tp === 'compare') t = pick(['А лучше чем мой старый?', 'С чем сравнить?', 'Что лучше взять?']);
@@ -449,6 +466,10 @@
         else if (tp === 'compliment') t = pick(['Спасибо!', 'Приятно слышать.', 'Да, аппарат хороший.']);
         else t = pick(['Не совсем понял, вы про цену или состояние?', 'Уточните, что важно: состояние, комплект или цена?', 'А что именно интересует?', 'Понял, спасибо.']);
     }
+    if (b.offer && intent.kind !== 'leave' && !/\d/.test(t)) {
+      t += ' Готов за ' + off + '.';
+      b.offerSaid = true;
+    }
     t = decorate(t, chat, st, tp);
     return { text: human(t, chat), via: MODEL };
   }
@@ -460,9 +481,20 @@
       return pick(['Здравствуйте, да, актуально.' + name, 'Добрый день, всё в силе.' + name, 'Привет, да, продаётся.' + name, 'На связи. Телефон ещё у меня.' + name]).trim();
     }
     var b = ctx.buyer || {};
+    var off = money(b.offer || 0);
     if (b.crazy) return 'Слушайте, я готов взять, но только по адекватной цене.';
-    if (b.kind === 'kid') return pick(BUYER.casualOpen);
-    return pick(BUYER.formalOpen);
+    b.offerSaid = true;
+    if (b.kind === 'kid') return pick([
+      'Здорово! Телефон ещё продаёшь? Готов за ' + off + '.',
+      'Привет. Аппарат ещё у тебя? Возьму за ' + off + '.',
+      'Здарова. Что по цене? Я готов за ' + off + '.'
+    ]);
+    return pick([
+      'Здравствуйте! Да, продаёте ещё? Готов взять за ' + off + '.',
+      'Добрый день. Телефон ещё актуален? Я готов за ' + off + '.',
+      'Привет. Продаёте ещё? Возьму за ' + off + '.',
+      'Здравствуйте. Готов забрать за ' + off + ', если всё как в описании.'
+    ]);
   }
 
   function parseIntent(text, ctx) {

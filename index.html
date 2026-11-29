@@ -21683,6 +21683,10 @@ Object.keys(P).forEach(function(k){ window.MODEL_PHOTO[k]=P[k]; });
         else if (tp === 'compliment') t = pick(['Спасибо!', 'Приятно слышать.', 'Да, аппарат хороший.']);
         else t = pick(['Не совсем понял, вы про цену или состояние?', 'Уточните, что важно: состояние, комплект или цена?', 'А что именно интересует?', 'Понял, спасибо.']);
     }
+    if (b.offer && intent.kind !== 'leave' && !/\d/.test(t)) {
+      t += ' Готов за ' + off + '.';
+      b.offerSaid = true;
+    }
     t = decorate(t, chat, st, tp);
     return { text: human(t, chat), via: MODEL };
   }
@@ -22275,6 +22279,10 @@ Object.keys(P).forEach(function(k){ window.MODEL_PHOTO[k]=P[k]; });
         else if (tp === 'name') t = pick(['А как вас зовут?', 'Как обращаться?', 'Ваше имя?']);
         else if (tp === 'compliment') t = pick(['Спасибо!', 'Приятно слышать.', 'Да, аппарат хороший.']);
         else t = pick(['Не совсем понял, вы про цену или состояние?', 'Уточните, что важно: состояние, комплект или цена?', 'А что именно интересует?', 'Понял, спасибо.']);
+    }
+    if (b.offer && intent.kind !== 'leave' && !/\d/.test(t)) {
+      t += ' Готов за ' + off + '.';
+      b.offerSaid = true;
     }
     t = decorate(t, chat, st, tp);
     return { text: human(t, chat), via: MODEL };
