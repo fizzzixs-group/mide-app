@@ -10827,6 +10827,29 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
     return (a && a[0]) || null;
   }
 
+  function profileCardOf(state) {
+    var f = state && state.fin;
+    if (!f || !f.profileCardId) return null;
+    var c = (f.cards || []).filter(function (x) { return x.id === f.profileCardId; })[0];
+    if (!c) return null;
+    var thumb = c.coverThumb || (c.cover && String(c.cover).length < 250000 ? c.cover : null);
+    return {
+      name: c.name || 'MIDE CARD',
+      num: c.num || '',
+      exp: c.exp || '',
+      holder: c.holder || '',
+      design: c.design || 'classic',
+      bank: c.bank || 'MIDE Bank',
+      currency: c.currency || 'RUB',
+      balance: Math.round(c.balance || 0),
+      chip: c.chip !== false,
+      cover: thumb || null,
+      coverX: c.coverX || 50,
+      coverY: c.coverY || 50,
+      coverZoom: c.coverZoom || 100
+    };
+  }
+
   async function sync(state) {
     var u = tgUser();
     if (!u || !state || !state.stats) return null;
@@ -10910,6 +10933,10 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
       photo_url: u.photo || '',
       updated_at: new Date().toISOString()
     };
+    var card = profileCardOf(state);
+    var cardJson = card ? JSON.stringify(card) : '';
+    var prevCard = row && row.game_save && row.game_save.card ? JSON.stringify(row.game_save.card) : '';
+    if (cardJson !== prevCard) payload.game_save = card ? { card: card } : null;
     var headers = Object.assign({ 'Prefer': 'return=representation' }, HDR);
     try {
       if (row) {
@@ -11117,6 +11144,53 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
     }).join('') + '</div></div>';
   }
 
+  function ldbCardHTML(row) {
+    var card = row && row.game_save && row.game_save.card;
+    if (!card) return '';
+    var isCNY = (card.currency || 'RUB') === 'CNY';
+    var bal = new Intl.NumberFormat('ru-RU').format(Math.round(card.balance || 0));
+    var balText = isCNY ? '¥ ' + bal : bal + ' ₽';
+    var brand = isCNY
+      ? '<span class="fin-cn">支</span><span>' + esc(card.bank || 'Банк Китая') + '</span>'
+      : '<span class="fin-m">M</span><span>MIDE BANK</span>';
+    var cover = card.cover || '';
+    return '<div class="prof-card-stage">' +
+      '<div class="prof-card3d" id="ldb-card-box">' +
+        '<div class="fin-face fin-front fin-design-' + esc(card.design || 'classic') + (cover ? ' has-cover' : '') + '">' +
+          '<div class="fin-glare"></div>' +
+          (cover ? '<img class="fin-cover" src="' + cover + '" style="object-position:' + (card.coverX || 50) + '% ' + (card.coverY || 50) + '%;transform:scale(' + ((card.coverZoom || 100) / 100) + ')">' : '') +
+          '<div class="fin-top"><div class="fin-brand">' + brand + '</div><span class="fin-waves"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M7 8a7 7 0 0 1 10 0M9.5 11a4 4 0 0 1 5 0M12 14h.01"/></svg></span></div>' +
+          (card.chip === false ? '' : '<div class="fin-chip"><span></span><span></span><span></span></div>') +
+          '<div class="fin-num">' + esc(card.num || '') + '</div>' +
+          '<div class="fin-bottom"><div><i>Держатель</i><b>' + esc(card.holder || '') + '</b></div><div><i>Срок</i><b>' + esc(card.exp || '') + '</b></div></div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="prof-card-plate"><b>' + esc(card.name) + '</b><span>' + balText + '</span></div>' +
+    '</div>';
+  }
+
+  function bindLdbCard(box) {
+    var pb = box.querySelector('#ldb-card-box');
+    if (!pb) return;
+    var drag = false, sx = 0, sy = 0;
+    var set = function (rx, ry) {
+      pb.style.transition = drag ? 'none' : 'transform .45s cubic-bezier(.22,1,.36,1)';
+      pb.style.transform = 'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)';
+    };
+    pb.addEventListener('pointerdown', function (e) {
+      drag = true; sx = e.clientX; sy = e.clientY;
+      try { pb.setPointerCapture(e.pointerId); } catch (x) { }
+    });
+    pb.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      set(Math.max(-12, Math.min(12, -(e.clientY - sy) * 0.06)), Math.max(-16, Math.min(16, (e.clientX - sx) * 0.08)));
+    });
+    var end = function () { if (!drag) return; drag = false; set(0, 0); };
+    pb.addEventListener('pointerup', end);
+    pb.addEventListener('pointercancel', end);
+    pb.addEventListener('pointerleave', end);
+  }
+
   async function renderUser(box, tgId) {
     stopAuto();
     boxRef = box;
@@ -11157,6 +11231,7 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
       (place ? '<div class="ldb-place">Место ' + place + ' в рейтинге</div>' : '') +
       '</div>' +
       ldbMainCard(row) +
+      ldbCardHTML(row) +
       '<div class="ldb-pstats">' +
       statRow('Сделок', row.deals || 0) +
       statRow('Лучшая сделка', row.best_deal ? money(row.best_deal) : '—') +
@@ -11168,6 +11243,7 @@ window.MODEL_PHOTO['pixel11pro_pink'] = 'data:image/jpeg;base64,/9j/4QDSRXhpZgAA
       '<div class="ldb-note">Капитал — деньги и стоимость склада. Данные обновляются автоматически.</div>' +
       '</div>';
     wireBadges(box);
+    bindLdbCard(box);
   }
 
   /* ---------- переходы ---------- */
@@ -20406,7 +20482,23 @@ window.MODEL_PHOTO["v2_vivox300pro"]=["data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
       c.num = digits.replace(/(.{4})/g, '$1 ').trim();
       c.exp = exp;
       c.chip = !!(chipInp && chipInp.checked);
-      if (stt.src) { c.cover = stt.src; c.coverKind = stt.kind; c.coverX = stt.x; c.coverY = stt.y; c.coverZoom = stt.z; }
+      if (stt.src) {
+        c.cover = stt.src; c.coverKind = stt.kind; c.coverX = stt.x; c.coverY = stt.y; c.coverZoom = stt.z;
+        try {
+          var el = stt.kind === 'video' ? vid : img;
+          var sw = el && (el.videoWidth || el.naturalWidth || 0);
+          var sh = el && (el.videoHeight || el.naturalHeight || 0);
+          if (sw && sh) {
+            var tw = 480, th = 300;
+            var k = Math.max(tw / sw, th / sh);
+            var dw = sw * k, dh = sh * k;
+            var cv = document.createElement('canvas'); cv.width = tw; cv.height = th;
+            var cx = cv.getContext('2d');
+            cx.drawImage(el, (tw - dw) / 2, (th - dh) / 2, dw, dh);
+            c.coverThumb = cv.toDataURL('image/jpeg', 0.78);
+          }
+        } catch (e) { c.coverThumb = c.coverThumb || null; }
+      }
       c.coverUnlocked = true;
       try { root.App.save(); } catch (e) { }
       root.App.closeModal(); root.App.appsOpen('finance');
